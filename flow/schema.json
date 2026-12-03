@@ -308,9 +308,9 @@
         },
         {
             "name": "Read QC",
-            "description": "NanoPlot read length / quality reports.",
-            "filetype": "html",
-            "process": "NANOPLOT"
+            "description": "NanoPlot read length / quality report, one per sample (<sample>_NanoPlot-report.html).",
+            "process": "NANOPLOT",
+            "pattern": "NanoPlot-report\\.html$"
         },
         {
             "name": "MultiQC report",

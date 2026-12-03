@@ -80,8 +80,10 @@ the contract's definition of pass is agreed):
 * bambu is 3.4.0 (the container nf-core/nanoseq `dev` uses with the same
   `run_bambu.r`). nanoseq 3.1.0's pin, 3.0.8, aborted at the start of isoform
   quantification on full GRCh38 runs on Flow (`free(): invalid next size`,
-  `double free or corruption`, exit 134, also on retry); bambu 3.2.0 removed
-  the nested `bplapply` in its EM. 3.0.8 also failed on a run with a single
+  `double free or corruption`, exit 134, also on retry), and so did 3.4.0.
+  The cause is data.table's multithreaded sort inside bambu's forked
+  workers (GoekeLab/bambu#412), so `bin/run_bambu.r` sets
+  `data.table::setDTthreads(1)`. 3.0.8 also failed on a run with a single
   sample (`names(warnings) <- sampleNames` in `handleWarnings`); whether 3.4.0
   does is not tested, so run at least two samples per execution.
 

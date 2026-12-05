@@ -19,6 +19,12 @@
 ################################################
 library(bambu)
 
+## bambu's quantification runs in forked BiocParallel workers; data.table's own
+## multithreaded sort (forder) inside them aborts with "double free or corruption"
+## / "free(): invalid next size" at "Start isoform quantification".
+## https://github.com/GoekeLab/bambu/issues/412 , Rdatatable/data.table#5186
+data.table::setDTthreads(1)
+
 ################################################
 ################################################
 ## PARSE COMMAND-LINE PARAMETERS              ##

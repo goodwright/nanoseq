@@ -13,28 +13,38 @@ workflow BAM_SORT_INDEX_SAMTOOLS {
     ch_sam // channel: [ val(meta), [ bam ] ]
     call_variants
     ch_fasta
+    sorted_input   // true for minimap2: ch_sam already holds coordinate-sorted BAMs
 
     main:
-    /*
-     * Sam to bam conversion
-     */
-    SAMTOOLS_VIEW_BAM  ( ch_sam )
-    if ( call_variants ) {
-        SAMTOOLS_SORT_INDEX ( SAMTOOLS_VIEW_BAM.out.bam )
+    if ( sorted_input ) {
+        ch_sorted = ch_sam.map { it -> [ it[0], it[3] ] }
+        SAMTOOLS_INDEX     ( ch_sorted )
         ch_sam
-            .join( SAMTOOLS_SORT_INDEX.out.bam_bai )
-            .map { it -> [ it[0], it[1], it[2], it[4], it[5] ] }
-            .set { sortbam }
-        BAM_STATS_SAMTOOLS ( SAMTOOLS_SORT_INDEX.out.bam_bai, ch_fasta )
-    } else {
-        SAMTOOLS_SORT      ( SAMTOOLS_VIEW_BAM.out.bam )
-        SAMTOOLS_INDEX     ( SAMTOOLS_SORT.out.bam )
-        ch_sam
-            .join( SAMTOOLS_SORT.out.bam )
             .join( SAMTOOLS_INDEX.out.bai )
-            .map { it -> [ it[0], it[1], it[2], it[4], it[5] ] }
-            .set { sortbam }
-        BAM_STATS_SAMTOOLS ( SAMTOOLS_SORT.out.bam.join(SAMTOOLS_INDEX.out.bai, by: [0]), ch_fasta )
+            .set { sortbam }   // [ meta, sizes, is_transcripts, bam, bai ]
+        BAM_STATS_SAMTOOLS ( ch_sorted.join(SAMTOOLS_INDEX.out.bai, by: [0]), ch_fasta )
+    } else {
+        /*
+         * Sam to bam conversion
+         */
+        SAMTOOLS_VIEW_BAM  ( ch_sam )
+        if ( call_variants ) {
+            SAMTOOLS_SORT_INDEX ( SAMTOOLS_VIEW_BAM.out.bam )
+            ch_sam
+                .join( SAMTOOLS_SORT_INDEX.out.bam_bai )
+                .map { it -> [ it[0], it[1], it[2], it[4], it[5] ] }
+                .set { sortbam }
+            BAM_STATS_SAMTOOLS ( SAMTOOLS_SORT_INDEX.out.bam_bai, ch_fasta )
+        } else {
+            SAMTOOLS_SORT      ( SAMTOOLS_VIEW_BAM.out.bam )
+            SAMTOOLS_INDEX     ( SAMTOOLS_SORT.out.bam )
+            ch_sam
+                .join( SAMTOOLS_SORT.out.bam )
+                .join( SAMTOOLS_INDEX.out.bai )
+                .map { it -> [ it[0], it[1], it[2], it[4], it[5] ] }
+                .set { sortbam }
+            BAM_STATS_SAMTOOLS ( SAMTOOLS_SORT.out.bam.join(SAMTOOLS_INDEX.out.bai, by: [0]), ch_fasta )
+        }
     }
 
     /*

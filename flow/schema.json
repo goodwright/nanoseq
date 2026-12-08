@@ -249,7 +249,7 @@
         {
             "name": "Aligned reads",
             "description": "Coordinate-sorted minimap2 genome alignments.",
-            "process": "SAMTOOLS_SORT",
+            "process": "MINIMAP2_ALIGN",
             "pattern": "\\.sorted\\.bam$"
         },
         {

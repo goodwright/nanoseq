@@ -2,334 +2,146 @@
     "inputs": [
         {
             "name": "Sample options",
-            "description": "Parameters relating to the sample being analysed.",
+            "description": "ONT long-read RNA samples (one basecalled FASTQ per sample). All samples in one run must share the same library protocol.",
             "advanced": false,
             "params": {
                 "input": {
                     "name": "Samples",
+                    "description": "The samples to process.",
                     "required": true,
                     "type": "csv",
                     "takes_samples": true,
                     "sample_types": [
-                        "nanoseq"
+                        "RNA-Seq"
                     ],
                     "columns": [
                         {
-                            "name": "group",
-                            "description": "Group identifier for sample. This will be identical for replicate samples from the same experimental group.",
+                            "name": "sample",
                             "type": "string",
-                            "required": true,
-                            "from_sample": "group",
-                            "render": true
-                        },
-                        {
-                            "name": "replicate",
-                            "description": "Integer representing replicate number. Must start from 1..<number of replicates>.",
-                            "type": "number",
-                            "from_sample": "replicate",
-                            "required": true,
-                            "render": true
-                        },
-                        {
-                            "name": "barcode",
-                            "description": "Barcode identifier attributed to that sample during multiplexing. Must be an integer.",
-                            "type": "number",
-                            "required": false,
-                            "render": true
-                        },
-                        {
-                            "name": "input_file",
-                            "description": "Full path to FastQ file if previously demultiplexed, BAM file if previously aligned, or a path to a directory with subdirectories containing fastq or fast5 files. FastQ file has to be zipped and have the extension “.fastq.gz” or “.fq.gz”. BAM file has to have the extension “.bam”.",
-                            "type": "data",
-                            "from_sample": 1,
+                            "from_sample": "name",
                             "required": true,
                             "render": false
                         },
                         {
-                            "name": "fasta",
-                            "description": "Genome fasta file or transcriptome fasta file for alignment. This can either be a local path, or the appropriate key for a genome available in iGenomes config file. Must have the extension “.fasta”, “.fasta.gz”, “.fa” or “.fa.gz”.",
+                            "name": "fastq_1",
+                            "type": "data",
+                            "from_sample": 1,
                             "required": true,
-                            "type": "data",
-                            "pattern": "^\\S+\\.fn?a(sta)?(\\.gz)?$",
-                            "render": true
-                        },
-                        {
-                            "name": "gtf",
-                            "description": "Annotation gtf file for transcript discovery and quantification and RNA modification detection.",
-                            "required": false,
-                            "type": "data",
-                            "pattern": "^\\S+\\.gtf(\\.gz)?$",
-                            "render": true
+                            "render": false
                         }
                     ]
-                },
+                }
+            }
+        },
+        {
+            "name": "Library protocol",
+            "description": "How the ONT library was made. Run direct RNA and cDNA samples as separate executions.",
+            "advanced": false,
+            "params": {
                 "protocol": {
                     "name": "Protocol",
-                    "required": true,
-                    "description": "Input sample type.",
+                    "description": "directRNA for direct RNA (SQK-RNA00x); cDNA for direct cDNA and PCR-cDNA.",
                     "type": "string",
+                    "required": true,
                     "valid": [
-                        "DNA",
-                        "cDNA",
-                        "directRNA"
-                    ]
-                }
-            }
-        },
-        {
-            "name": "Demultiplexing options",
-            "description": "Options required to basecall and demultiplex samples.",
-            "advanced": true,
-            "params": {
-                "input_path": {
-                    "name": "Input path",
-                    "required": false,
-                    "description": "Path to Nanopore run directory files (e.g. 'fastq_pass/*') or a basecalled fastq file that requires demultiplexing.",
-                    "type": "string"
-                },
-                "barcode_kit": {
-                    "name": "Barcode kit",
-                    "required": false,
-                    "description": "Barcode kit used to perform the sequencing e.g. 'SQK-PBK004'.",
-                    "type": "string"
-                },
-                "barcode_both_ends": {
-                    "name": "Barcode both ends",
-                    "required": false,
-                    "description": "Require barcode on both ends for basecaller.",
-                    "type": "boolean"
-                },
-                "trim_barcodes": {
-                    "name": "Trim barcodes",
-                    "required": false,
-                    "description": "Trim barcodes from the output sequences in the FastQ files from basecaller.",
-                    "type": "boolean"
-                },
-                "gpu_device": {
-                    "name": "GPU device",
-                    "required": false,
-                    "description": "Device specified in GPU mode using '--device'.",
-                    "default": "auto",
-                    "type": "string"
-                },
-                "gpu_cluster_options": {
-                    "name": "GPU cluster options",
-                    "required": false,
-                    "description": "Cluster options required to use GPU resources (e.g. '--part=gpu --gres=gpu:1').",
-                    "type": "string"
-                },
-                "qcat_min_score": {
-                    "name": "Qcat minimum score",
-                    "required": false,
-                    "description": "Specify the minimum quality score for qcat in the range 0-100.",
-                    "default": 60,
-                    "type": "number"
-                },
-                "qcat_detect_middle": {
-                    "name": "Qcat detect middle",
-                    "required": false,
-                    "description": "Search for adapters in the whole read by applying the '--detect-middle' parameter in qcat.",
-                    "type": "boolean"
-                },
-                "skip_demultiplexing": {
-                    "name": "Skip demultiplexing",
-                    "required": false,
-                    "description": "Skip demultiplexing with qcat.",
-                    "type": "boolean"
-                },
-                "run_nanolyse": {
-                    "name": "Run NanoLyse",
-                    "required": false,
-                    "description": "Filter reads from FastQ files using NanoLyse",
-                    "type": "boolean"
-                },
-                "nanolyse_fasta": {
-                    "name": "NanoLyse fasta",
-                    "required": false,
-                    "description": "Fasta file to be filtered against using NanoLyse",
-                    "type": "data",
-                    "pattern": "^\\S+\\.fn?a(sta)?(\\.gz)?$"
-                }
-            }
-        },
-        {
-            "name": "Alignment options",
-            "description": "Options to adjust parameters and filtering criteria for read alignments.",
-            "advanced": true,
-            "params": {
-                "aligner": {
-                    "name": "Aligner",
-                    "required": false,
-                    "description": "Specifies the aligner to use i.e. 'minimap2' or 'graphmap2'.",
-                    "default": "minimap2"
+                        "directRNA",
+                        "cDNA"
+                    ],
+                    "default": "cDNA"
                 },
                 "stranded": {
-                    "name": "Stranded",
-                    "required": false,
-                    "description": "Specifies if the data is strand-specific. Automatically activated when using '--protocol directRNA'.",
-                    "type": "boolean"
-                },
-                "save_align_intermeds": {
-                    "name": "Save alignment intermediates",
-                    "required": false,
-                    "description": "Save the '.sam' files from the alignment step - not done by default.",
-                    "type": "boolean"
-                },
-                "skip_alignment": {
-                    "name": "Skip alignment",
-                    "required": false,
-                    "description": "Skip alignment and downstream processes.",
-                    "type": "boolean"
+                    "name": "Stranded cDNA",
+                    "description": "Set for stranded cDNA kits where reads are in RNA orientation. Leave off for standard direct cDNA and PCR-cDNA (strand is then taken from splice motifs and polyA tails).",
+                    "type": "boolean",
+                    "default": false
                 }
             }
         },
         {
-            "name": "Variant calling options",
-            "description": "Options to adjust pameters for DNA varinat calling and structural variant calling.",
-            "advanced": true,
+            "name": "Genome options",
+            "description": "The genome being aligned to (GRCh38 FASTA and matching GTF).",
+            "advanced": false,
+            "from_execution": true,
             "params": {
-                "call_variants": {
-                    "name": "Call variants",
-                    "required": false,
-                    "description": "Specifies if variant calling will executed.",
-                    "type": "boolean"
+                "fasta": {
+                    "name": "FASTA",
+                    "type": "data",
+                    "pattern": "^\\S+\\.fn?a(sta)?$",
+                    "required": true,
+                    "execution_output": {
+                        "process": null,
+                        "pattern": "^\\S+\\.fn?a(sta)?$"
+                    },
+                    "description": "An uncompressed genome FASTA file."
                 },
-                "variant_caller": {
-                    "name": "Variant caller",
-                    "required": false,
-                    "description": "Specifies the variant caller that will used to call small variants (available are: medaka, deepvariant, and pepper_margin_deepvariant). Variant calling is only available if '--call_variants' is set and the protocol is set to `DNA`. Please note `deepvariant` and `pepper_margin_deepvariant` are only avaible if using singularity or docker.",
-                    "default": "medaka",
-                    "type": "string"
-                },
-                "structural_variant_caller": {
-                    "name": "Structural variant caller",
-                    "required": false,
-                    "description": "Specifies the variant caller that will be used to call structural variants (available are: sniffles and cutesv). Structural variant calling is only available if '--call_variants' is set and the protocol is set to `DNA`.",
-                    "default": "sniffles",
-                    "type": "string"
-                },
-                "split_mnps": {
-                    "name": "Split MNPs",
-                    "required": false,
-                    "description": "Specifies if MNPs will be split into SNPs when using medaka.",
-                    "type": "boolean"
-                },
-                "deepvariant_gpu": {
-                    "name": "DeepVariant GPU mode",
-                    "required": false,
-                    "description": "Specifies whether to call variants with pepper_margin_deepvariant in GPU mode.",
-                    "type": "boolean"
-                },
-                "phase_vcf": {
-                    "name": "Phase vcf",
-                    "required": false,
-                    "description": "Specifies if vcf will be phased when using medaka.",
-                    "type": "boolean"
-                },
-                "skip_vc": {
-                    "name": "Skip VC",
-                    "required": false,
-                    "description": "Skip variant calling.",
-                    "type": "boolean"
-                },
-                "skip_sv": {
-                    "name": "Skip SV",
-                    "required": false,
-                    "description": "Skip structural variant calling.",
-                    "type": "boolean"
+                "gtf": {
+                    "name": "GTF",
+                    "type": "data",
+                    "pattern": "^\\S+\\.gtf(\\.gz)?$",
+                    "required": true,
+                    "execution_output": {
+                        "process": null,
+                        "pattern": "^\\S+\\.gtf(\\.gz)?$"
+                    },
+                    "description": "An annotation for the genome, with gene_type or gene_biotype attributes (GENCODE or Ensembl)."
                 }
             }
         },
         {
-            "name": "Differential analysis options",
-            "description": "Options to adjust quantification and differential analysis.",
-            "advanced": true,
+            "name": "Settings",
+            "description": "Quantification and outputs.",
+            "advanced": false,
             "params": {
                 "quantification_method": {
-                    "name": "Quantification method",
-                    "required": false,
-                    "description": "Specifies the transcript quantification method to use (available are: bambu or stringtie2). Only available when protocol is cDNA or directRNA.",
-                    "default": "bambu",
+                    "name": "Quantification",
+                    "description": "Isoform discovery and quantification tool.",
                     "type": "string",
                     "valid": [
                         "bambu",
                         "stringtie2"
-                    ]
+                    ],
+                    "default": "bambu"
                 },
-                "skip_quantification": {
-                    "name": "Skip quantification",
-                    "required": false,
-                    "description": "Skip transcript quantification and differential analysis.",
-                    "type": "boolean"
+                "bigwig_raw": {
+                    "name": "Raw bigWig coverage",
+                    "description": "Write raw read coverage instead of CPM (per million uniquely mapped reads).",
+                    "type": "boolean",
+                    "default": false
                 },
-                "skip_differential_analysis": {
-                    "name": "Skip differential analysis",
-                    "required": false,
-                    "description": "Skip differential analysis with DESeq2 and DEXSeq.",
-                    "type": "boolean"
+                "pas_require_polya": {
+                    "name": "PolyA sites: require polyA tail",
+                    "description": "auto = only reads with a polyA tail give a site for cDNA, all reads for direct RNA.",
+                    "type": "string",
+                    "valid": [
+                        "auto",
+                        "true",
+                        "false"
+                    ],
+                    "default": "auto"
+                },
+                "pas_cluster_dist": {
+                    "name": "PolyA sites: cluster distance",
+                    "description": "Max gap (nt) between read 3' ends merged into one polyA site.",
+                    "type": "number",
+                    "default": 24
+                },
+                "pas_min_reads": {
+                    "name": "PolyA sites: min reads",
+                    "description": "Min reads per polyA site summed over all samples.",
+                    "type": "number",
+                    "default": 5
                 }
             }
         },
         {
-            "name": "RNA fusion analysis options",
-            "description": "Options to adjust parameters for RNA fusion analysis with JAFFAL.",
+            "name": "Alignment and QC steps",
+            "description": "Optional steps for alignment and read QC.",
             "advanced": true,
             "params": {
-                "jaffal_ref_dir": {
-                    "name": "JAFFAL reference directory",
+                "save_align_intermeds": {
+                    "name": "Save alignment intermediates",
                     "required": false,
-                    "description": "Specifies the reference directory for JAFFAL.",
-                    "default": "for_jaffal",
-                    "type": "string"
-                },
-                "skip_fusion_analysis": {
-                    "name": "Skip fusion analysis",
-                    "required": false,
-                    "description": "Skip differential analysis with DESeq2 and DEXSeq.",
-                    "type": "boolean"
-                }
-            }
-        },
-        {
-            "name": "RNA modification analysis options",
-            "description": "Options to adjust the RNA modification analysis.",
-            "advanced": true,
-            "params": {
-                "skip_modification_analysis": {
-                    "name": "Skip modification analysis",
-                    "required": false,
-                    "description": "Skip RNA modification analysis.",
-                    "type": "boolean"
-                },
-                "skip_xpore": {
-                    "name": "Skip xpore",
-                    "required": false,
-                    "description": "Skip differential modification analysis with xpore.",
-                    "type": "boolean"
-                },
-                "skip_m6anet": {
-                    "name": "Skip m6anet",
-                    "required": false,
-                    "description": "Skip m6A detection with m6anet.",
-                    "type": "boolean"
-                }
-            }
-        },
-        {
-            "name": "Process skipping options",
-            "description": "Options to skip various steps within the workflow.",
-            "advanced": true,
-            "params": {
-                "skip_bigbed": {
-                    "name": "Skip BigBed",
-                    "required": false,
-                    "description": "Skip BigBed file generation.",
-                    "type": "boolean"
-                },
-                "skip_bigwig": {
-                    "name": "Skip BigWig",
-                    "required": false,
-                    "description": "Skip BigWig file generation.",
+                    "description": "Save the '.sam' files from the alignment step - not done by default.",
                     "type": "boolean"
                 },
                 "skip_nanoplot": {
@@ -349,20 +161,160 @@
                     "required": false,
                     "description": "Skip MultiQC.",
                     "type": "boolean"
+                }
+            }
+        },
+        {
+            "name": "QC thresholds",
+            "description": "A sample gets qc_pass = true only if all thresholds are met.",
+            "advanced": true,
+            "params": {
+                "qc_min_mapped_reads": {
+                    "name": "Min uniquely mapped reads",
+                    "description": "Primary alignments with MAPQ >= 10.",
+                    "type": "number",
+                    "default": 250000
                 },
-                "skip_qc": {
-                    "name": "Skip QC",
-                    "required": false,
-                    "description": "Skip all QC steps apart from MultiQC.",
-                    "type": "boolean"
+                "qc_min_pct_mapped": {
+                    "name": "Min % mapped",
+                    "description": "Mapped primary reads as % of all reads.",
+                    "type": "number",
+                    "default": 60
+                },
+                "qc_min_strand_specificity": {
+                    "name": "Min strand specificity",
+                    "description": "Fraction of strand-assigned exonic reads on the annotated gene strand.",
+                    "type": "number",
+                    "default": 0.9
+                },
+                "qc_min_genes": {
+                    "name": "Min genes detected",
+                    "description": "Genes with at least one read (bambu).",
+                    "type": "number",
+                    "default": 5000
+                },
+                "qc_min_pct_exonic": {
+                    "name": "Min % exonic bases",
+                    "description": "Aligned bases in annotated exons.",
+                    "type": "number",
+                    "default": 50
+                },
+                "qc_max_pct_rrna": {
+                    "name": "Max % rRNA",
+                    "description": "Mapped reads overlapping rRNA genes.",
+                    "type": "number",
+                    "default": 20
+                }
+            }
+        },
+        {
+            "name": "Fixed options",
+            "description": "Steps not used for public basecalled FASTQ.",
+            "advanced": true,
+            "params": {
+                "skip_demultiplexing": {
+                    "type": "hidden",
+                    "default": "true"
+                },
+                "skip_modification_analysis": {
+                    "type": "hidden",
+                    "default": "true"
+                },
+                "skip_differential_analysis": {
+                    "type": "hidden",
+                    "default": "true"
+                },
+                "skip_fusion_analysis": {
+                    "type": "hidden",
+                    "default": "true"
+                },
+                "skip_bigbed": {
+                    "type": "hidden",
+                    "default": "true"
+                },
+                "aligner": {
+                    "type": "hidden",
+                    "default": "minimap2"
                 }
             }
         }
     ],
     "outputs": [
         {
+            "name": "QC summary",
+            "description": "One row per sample: reads, % mapped / uniquely mapped, read length N50, exonic/intronic/intergenic bases, % rRNA, genes detected, strand specificity, polyA tail %, reads in polyA sites, qc_pass and qc_notes.",
+            "process": "ONT_QC_SUMMARY",
+            "pattern": "qc_summary\\.tsv$"
+        },
+        {
+            "name": "Aligned reads",
+            "description": "Coordinate-sorted minimap2 genome alignments.",
+            "process": "MINIMAP2_ALIGN",
+            "pattern": "\\.sorted\\.bam$"
+        },
+        {
+            "name": "Aligned reads index",
+            "description": "BAM index.",
+            "filetype": "bai",
+            "process": "SAMTOOLS_INDEX"
+        },
+        {
+            "name": "Strand-specific bigWigs",
+            "description": "Coverage per transcript strand (<sample>.plus / <sample>.minus), CPM unless raw was chosen.",
+            "filetype": "bigWig",
+            "process": "UCSC_BEDGRAPHTOBIGWIG_STRAND"
+        },
+        {
+            "name": "Unstranded bigWig",
+            "description": "nanoseq's original unstranded coverage.",
+            "filetype": "bigWig",
+            "process": "UCSC_BEDGRAPHTOBIGWIG"
+        },
+        {
+            "name": "PolyA site clusters",
+            "description": "polyA sites from read 3' ends with gene, region (terminal_exon/exon/intron/downstream/intergenic) and internal priming flag.",
+            "filetype": "bed",
+            "process": "ONT_PAS_CLUSTER"
+        },
+        {
+            "name": "PolyA site counts",
+            "description": "polyA site x sample read counts.",
+            "process": "ONT_PAS_CLUSTER",
+            "pattern": "pas_counts\\.tsv$"
+        },
+        {
+            "name": "Per-sample strand and QC metrics",
+            "description": "JSON QC per sample and read 3' end positions.",
+            "filetype": "json",
+            "process": "ONT_STRAND_QC"
+        },
+        {
+            "name": "Gene counts",
+            "description": "bambu gene counts (genes x samples).",
+            "process": "BAMBU",
+            "pattern": "counts_gene\\.txt$"
+        },
+        {
+            "name": "Transcript counts",
+            "description": "bambu transcript (isoform) counts, incl. novel isoforms.",
+            "process": "BAMBU",
+            "pattern": "counts_transcript\\.txt$"
+        },
+        {
+            "name": "Extended annotation",
+            "description": "bambu GTF with novel isoforms.",
+            "filetype": "gtf",
+            "process": "BAMBU"
+        },
+        {
+            "name": "Read QC",
+            "description": "NanoPlot read length / quality report, one per sample (<sample>_NanoPlot-report.html).",
+            "process": "NANOPLOT",
+            "pattern": "NanoPlot-report\\.html$"
+        },
+        {
             "name": "MultiQC report",
-            "description": "Results generated by MultiQC for this pipeline collate QC from FastQC, samtools flagstat, samtools idxstats and samtools stats.",
+            "description": "Combined QC report.",
             "filetype": "html",
             "process": "MULTIQC"
         }

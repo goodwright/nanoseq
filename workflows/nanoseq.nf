@@ -125,6 +125,7 @@ include { QUANTIFY_STRINGTIE_FEATURECOUNTS } from '../subworkflows/local/quantif
 include { DIFFERENTIAL_DESEQ2_DEXSEQ       } from '../subworkflows/local/differential_deseq2_dexseq'
 include { RNA_MODIFICATION_XPORE_M6ANET    } from '../subworkflows/local/rna_modifications_xpore_m6anet'
 include { RNA_FUSIONS_JAFFAL               } from '../subworkflows/local/rna_fusions_jaffal'
+include { CONTRACT_OUTPUTS                 } from '../subworkflows/local/contract_outputs'
 
 ////////////////////////////////////////////////////
 /* --    IMPORT NF-CORE MODULES/SUBWORKFLOWS   -- */
@@ -284,7 +285,7 @@ workflow NANOSEQ{
         /*
         * SUBWORKFLOW: View, then  sort, and index bam files
         */
-        BAM_SORT_INDEX_SAMTOOLS ( ch_align_sam, params.call_variants, ch_fasta )
+        BAM_SORT_INDEX_SAMTOOLS ( ch_align_sam, params.call_variants, ch_fasta, params.aligner == 'minimap2' )
         ch_view_sortbam = BAM_SORT_INDEX_SAMTOOLS.out.sortbam
         ch_software_versions = ch_software_versions.mix(BAM_SORT_INDEX_SAMTOOLS.out.samtools_versions.first().ifEmpty(null))
         ch_samtools_multiqc  = BAM_SORT_INDEX_SAMTOOLS.out.sortbam_stats_multiqc.ifEmpty([])
@@ -344,6 +345,7 @@ workflow NANOSEQ{
 
     ch_featurecounts_gene_multiqc       = Channel.empty()
     ch_featurecounts_transcript_multiqc = Channel.empty()
+    ch_bambu_gene_counts                = Channel.empty()
     if (!params.skip_quantification && (params.protocol == 'cDNA' || params.protocol == 'directRNA')) {
 
         // Check that reference genome and annotation are the same for all samples if perfoming quantification
@@ -372,6 +374,7 @@ workflow NANOSEQ{
              */
             BAMBU ( ch_sample_annotation, ch_sortbam.collect{ it [1] } )
             ch_gene_counts       = BAMBU.out.ch_gene_counts
+            ch_bambu_gene_counts = BAMBU.out.ch_gene_counts
             ch_transcript_counts = BAMBU.out.ch_transcript_counts
             ch_software_versions = ch_software_versions.mix(BAMBU.out.versions.first().ifEmpty(null))
         } else {
@@ -396,6 +399,20 @@ workflow NANOSEQ{
             ch_software_versions = ch_software_versions.mix(DIFFERENTIAL_DESEQ2_DEXSEQ.out.deseq2_version.first().ifEmpty(null))
             ch_software_versions = ch_software_versions.mix(DIFFERENTIAL_DESEQ2_DEXSEQ.out.dexseq_version.first().ifEmpty(null))
         }
+    }
+
+    if (!params.skip_contract_outputs && !params.skip_alignment && params.protocol != 'DNA') {
+        /*
+         * SUBWORKFLOW: strand-specific bigWigs, polyA sites and per-sample QC with qc_pass
+         * (expects one genome FASTA + GTF for all samples in the run)
+         */
+        ch_contract_gtf = ch_sample.map { it[3] }.filter { it }.first() // [ meta, barcode, fasta, gtf, ... ]
+        ch_contract_fasta_fai = ch_fasta
+            .join( ch_fai )
+            .map { meta, fasta, fai -> [ fasta, fai ] }
+            .first()
+        CONTRACT_OUTPUTS ( ch_view_sortbam, ch_contract_gtf, ch_contract_fasta_fai, ch_bambu_gene_counts )
+        ch_software_versions = ch_software_versions.mix(CONTRACT_OUTPUTS.out.versions.ifEmpty(null))
     }
 
     if (!params.skip_modification_analysis && params.protocol == 'directRNA') {

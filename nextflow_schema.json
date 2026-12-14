@@ -524,6 +524,11 @@
                     "description": "Skip strand-specific bigWigs, polyA sites and qc_summary.tsv.",
                     "fa_icon": "fas fa-fast-forward"
                 },
+                "skip_rna_qc": {
+                    "type": "boolean",
+                    "description": "Skip RSeQC read_distribution and Qualimap rnaseq (CDS/UTR/intron/intergenic shares and 5'-3' bias in qc_summary.tsv).",
+                    "fa_icon": "fas fa-fast-forward"
+                },
                 "bigwig_raw": {
                     "type": "boolean",
                     "description": "Write raw coverage instead of CPM in the strand-specific bigWigs."

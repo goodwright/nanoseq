@@ -8,6 +8,9 @@ include { BEDTOOLS_GENOMECOV_STRAND                             } from '../../mo
 include { UCSC_BEDGRAPHTOBIGWIG as UCSC_BEDGRAPHTOBIGWIG_STRAND } from '../../modules/local/ucsc_bedgraphtobigwig'
 include { ONT_PAS_CLUSTER                                       } from '../../modules/local/ont_pas_cluster'
 include { ONT_QC_SUMMARY                                        } from '../../modules/local/ont_qc_summary'
+include { GTF2BED as GTF2BED_RNA_QC                             } from '../../modules/local/gtf2bed'
+include { RSEQC_READDISTRIBUTION                                } from '../../modules/local/rseqc_readdistribution'
+include { QUALIMAP_RNASEQ                                       } from '../../modules/local/qualimap_rnaseq'
 
 workflow CONTRACT_OUTPUTS {
     take:
@@ -64,16 +67,44 @@ workflow CONTRACT_OUTPUTS {
     ch_versions = ch_versions.mix(ONT_PAS_CLUSTER.out.versions)
 
     /*
+     * Read distribution over CDS / UTRs / introns (RSeQC) and 5'-3' coverage bias (Qualimap),
+     * as nf-core/rnaseq computes them for short reads. Added after the first production runs:
+     * these steps are new tasks only, so a resumed run reuses every earlier task.
+     */
+    ch_read_distribution = Channel.empty()
+    ch_qualimap_txt      = Channel.empty()
+    ch_rseqc_mqc         = Channel.empty()
+    ch_qualimap_mqc      = Channel.empty()
+    if (!params.skip_rna_qc) {
+        ch_genome_bams = ch_sortbam
+            .filter { !it[2].toString().toBoolean() }
+            .map { meta, sizes, is_tx, bam, bai -> [ meta, bam, bai ] }
+        GTF2BED_RNA_QC ( ch_gtf.map { [ it, 'genome' ] } )
+        RSEQC_READDISTRIBUTION ( ch_genome_bams.combine( GTF2BED_RNA_QC.out.gtf_bed.map { it[0] } ) )
+        QUALIMAP_RNASEQ ( ch_genome_bams.combine(ch_gtf) )
+        ch_read_distribution = RSEQC_READDISTRIBUTION.out.txt.map { it[1] }
+        ch_qualimap_txt      = QUALIMAP_RNASEQ.out.txt.map { it[1] }
+        ch_rseqc_mqc         = ch_read_distribution
+        ch_qualimap_mqc      = QUALIMAP_RNASEQ.out.results.map { it[1] }
+        ch_versions = ch_versions.mix(RSEQC_READDISTRIBUTION.out.versions.first())
+        ch_versions = ch_versions.mix(QUALIMAP_RNASEQ.out.versions.first())
+    }
+
+    /*
      * One QC table with qc_pass for all samples
      */
     ONT_QC_SUMMARY (
         ONT_STRAND_QC.out.qc_json.map { it[1] }.collect(),
         ONT_PAS_CLUSTER.out.summary,
-        ch_gene_counts.ifEmpty( file("$projectDir/assets/NO_FILE2") )
+        ch_gene_counts.ifEmpty( file("$projectDir/assets/NO_FILE2") ),
+        ch_read_distribution.collect().ifEmpty([]),
+        ch_qualimap_txt.collect().ifEmpty([])
     )
     ch_versions = ch_versions.mix(ONT_QC_SUMMARY.out.versions)
 
     emit:
+    rseqc_mqc    = ch_rseqc_mqc
+    qualimap_mqc = ch_qualimap_mqc
     bigwig     = UCSC_BEDGRAPHTOBIGWIG_STRAND.out.bigwig
     pas_bed    = ONT_PAS_CLUSTER.out.bed
     pas_counts = ONT_PAS_CLUSTER.out.counts

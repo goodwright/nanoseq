@@ -242,9 +242,21 @@
     "outputs": [
         {
             "name": "QC summary",
-            "description": "One row per sample: reads, % mapped / uniquely mapped, read length N50, exonic/intronic/intergenic bases, % rRNA, genes detected, strand specificity, polyA tail %, reads in polyA sites, qc_pass and qc_notes.",
+            "description": "One row per sample: reads, % mapped / uniquely mapped, read length N50, exonic/intronic/intergenic bases, % rRNA, genes detected, strand specificity, polyA tail %, reads in polyA sites, share of reads in CDS / 5'UTR / 3'UTR / introns / intergenic (RSeQC), 5'-3' bias (Qualimap), qc_pass and qc_notes.",
             "process": "ONT_QC_SUMMARY",
             "pattern": "qc_summary\\.tsv$"
+        },
+        {
+            "name": "Read distribution",
+            "description": "RSeQC read_distribution: tags in CDS, UTRs, introns and flanks per sample.",
+            "process": "RSEQC_READDISTRIBUTION",
+            "pattern": "\\.read_distribution\\.txt$"
+        },
+        {
+            "name": "Qualimap RNA-seq QC",
+            "description": "Qualimap rnaseq results per sample, including the 5'-3' coverage bias.",
+            "process": "QUALIMAP_RNASEQ",
+            "pattern": "\\.qualimap_rnaseq\\.txt$"
         },
         {
             "name": "Aligned reads",

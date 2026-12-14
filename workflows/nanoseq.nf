@@ -401,6 +401,8 @@ workflow NANOSEQ{
         }
     }
 
+    ch_rseqc_multiqc    = Channel.empty()
+    ch_qualimap_multiqc = Channel.empty()
     if (!params.skip_contract_outputs && !params.skip_alignment && params.protocol != 'DNA') {
         /*
          * SUBWORKFLOW: strand-specific bigWigs, polyA sites and per-sample QC with qc_pass
@@ -413,6 +415,8 @@ workflow NANOSEQ{
             .first()
         CONTRACT_OUTPUTS ( ch_view_sortbam, ch_contract_gtf, ch_contract_fasta_fai, ch_bambu_gene_counts )
         ch_software_versions = ch_software_versions.mix(CONTRACT_OUTPUTS.out.versions.ifEmpty(null))
+        ch_rseqc_multiqc     = CONTRACT_OUTPUTS.out.rseqc_mqc
+        ch_qualimap_multiqc  = CONTRACT_OUTPUTS.out.qualimap_mqc
     }
 
     if (!params.skip_modification_analysis && params.protocol == 'directRNA') {
@@ -454,6 +458,8 @@ workflow NANOSEQ{
         ch_multiqc_custom_config.collect().ifEmpty([]),
         ch_fastqc_multiqc.ifEmpty([]),
         ch_samtools_multiqc.collect().ifEmpty([]),
+        ch_rseqc_multiqc.collect().ifEmpty([]),
+        ch_qualimap_multiqc.collect().ifEmpty([]),
         ch_featurecounts_gene_multiqc.ifEmpty([]),
         ch_featurecounts_transcript_multiqc.ifEmpty([]),
         CUSTOM_DUMPSOFTWAREVERSIONS.out.mqc_yml.collect(),

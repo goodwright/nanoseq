@@ -3,6 +3,12 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - flow-contract
+
+### Added
+
+- RSeQC `read_distribution` and Qualimap `rnaseq` on genome alignments (cDNA and direct RNA) in the contract outputs; `qc_summary.tsv` gains `pct_CDS`, `pct_5UTR`, `pct_3UTR`, `pct_intron`, `pct_intergenic` and `five_to_three_prime_bias`, and both reports go to MultiQC. New `--skip_rna_qc`.
+
 ## [3.1.0] - 2023-03-10
 
 ### Major enhancements

@@ -10,6 +10,7 @@ the DeepMind specialised RNA-seq contract asks for on top of nanoseq:
 | Isoform tables | nanoseq bambu (`counts_transcript.txt`, `counts_gene.txt`, `extended_annotations.gtf`) |
 | polyA site table | **new** `ONT_PAS_CLUSTER` (`pas_clusters.bed`, `pas_counts.tsv`) |
 | Alignment / depth / strand QC + `qc_pass` | **new** `ONT_QC_SUMMARY` (`qc/qc_summary.tsv`), plus NanoPlot, samtools stats, MultiQC |
+| Read distribution and 5'-3' bias | **new** `RSEQC_READDISTRIBUTION` and `QUALIMAP_RNASEQ`, summarised in `qc_summary.tsv` |
 
 ## Flow-style input
 
@@ -66,6 +67,23 @@ the contract's definition of pass is agreed):
 | `--qc_max_pct_rrna` | 20 |
 
 `qc_notes` lists every failed check.
+
+## Read distribution and 5'-3' bias
+
+`qc_summary.tsv` also carries the region and coverage-bias metrics that
+nf-core/rnaseq reports for short reads, computed the same way so the two can
+be compared (turn off with `--skip_rna_qc`):
+
+| Column | Source |
+| --- | --- |
+| `pct_CDS`, `pct_5UTR`, `pct_3UTR`, `pct_intron` | RSeQC 5.0.3 `read_distribution.py`: tags in the region / Total Tags x 100 (a long read contributes one tag per aligned block) |
+| `pct_intergenic` | 100 minus the four above |
+| `five_to_three_prime_bias` | Qualimap 2.3 `rnaseq` "5'-3' bias" (`-p strand-specific-forward` for direct RNA and `--stranded` cDNA, else `non-strand-specific`) |
+
+They are reported, not used for `qc_pass`. The existing `pct_*_bases`
+columns stay: they are shares of aligned bases from `ONT_STRAND_QC`.
+These steps were added after the first production runs and are new tasks
+only, so a resumed (`-resume` / Flow retry) run reuses every earlier task.
 
 ## Known limits
 

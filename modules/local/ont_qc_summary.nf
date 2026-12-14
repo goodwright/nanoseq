@@ -10,6 +10,8 @@ process ONT_QC_SUMMARY {
     path qc_json
     path pas_summary
     path gene_counts
+    path read_distribution, stageAs: 'rseqc/*'
+    path qualimap, stageAs: 'qualimap/*'
 
     output:
     path "qc_summary.tsv", emit: tsv
@@ -21,11 +23,14 @@ process ONT_QC_SUMMARY {
     script:
     def pas   = pas_summary.name != 'NO_FILE' ? "--pas_summary $pas_summary" : ''
     def genes = gene_counts.name != 'NO_FILE2' ? "--gene_counts $gene_counts" : ''
+    // RSeQC / Qualimap files (if any) are staged in rseqc/ and qualimap/; missing folders are skipped
     """
     ont_qc_summary.py \\
         --qc_json $qc_json \\
         $pas \\
         $genes \\
+        --rseqc_dir rseqc \\
+        --qualimap_dir qualimap \\
         --min_mapped_reads ${params.qc_min_mapped_reads} \\
         --min_pct_mapped ${params.qc_min_pct_mapped} \\
         --min_strand_specificity ${params.qc_min_strand_specificity} \\

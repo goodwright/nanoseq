@@ -26,8 +26,50 @@ def parse_args():
     p.add_argument("--min_genes", type=int, default=5000)
     p.add_argument("--min_pct_exonic", type=float, default=50)
     p.add_argument("--max_pct_rrna", type=float, default=20)
+    p.add_argument("--rseqc_dir", default=None, help="folder of <sample>.read_distribution.txt (RSeQC)")
+    p.add_argument("--qualimap_dir", default=None, help="folder of <sample>.qualimap_rnaseq.txt (Qualimap rnaseq)")
     p.add_argument("--out", default="qc_summary.tsv")
     return p.parse_args()
+
+
+def read_distribution(folder):
+    """RSeQC read_distribution: % of all tags in CDS, 5'UTR, 3'UTR and introns; intergenic = the rest.
+    Same definition as nf-core/rnaseq + MultiQC (tags / Total Tags)."""
+    out = {}
+    if not folder or not os.path.isdir(folder):
+        return out
+    for f in os.listdir(folder):
+        if not f.endswith(".read_distribution.txt"):
+            continue
+        txt = open(os.path.join(folder, f)).read()
+        m = re.search(r"Total Tags\s+(\d+)", txt)
+        if not m or int(m.group(1)) == 0:
+            continue
+        tot = int(m.group(1))
+        g = {k: int(v) for k, v in re.findall(r"^(\S+)\s+\d+\s+(\d+)\s+\S+\s*$", txt, re.M)}
+        p = {k: 100.0 * g.get(k, 0) / tot for k in ("CDS_Exons", "5'UTR_Exons", "3'UTR_Exons", "Introns")}
+        out[f[: -len(".read_distribution.txt")]] = {
+            "pct_CDS": round(p["CDS_Exons"], 2),
+            "pct_5UTR": round(p["5'UTR_Exons"], 2),
+            "pct_3UTR": round(p["3'UTR_Exons"], 2),
+            "pct_intron": round(p["Introns"], 2),
+            "pct_intergenic": round(100.0 - sum(p.values()), 2),
+        }
+    return out
+
+
+def qualimap_bias(folder):
+    """Qualimap rnaseq '5'-3' bias' (median 5' coverage / median 3' coverage over the top transcripts)."""
+    out = {}
+    if not folder or not os.path.isdir(folder):
+        return out
+    for f in os.listdir(folder):
+        if not f.endswith(".qualimap_rnaseq.txt"):
+            continue
+        m = re.search(r"^\s*5'-3' bias\s*=\s*(\S+)", open(os.path.join(folder, f)).read(), re.M)
+        if m:
+            out[f[: -len(".qualimap_rnaseq.txt")]] = m.group(1).replace(",", ".")
+    return out
 
 
 def genes_detected(path, min_reads):
@@ -59,6 +101,9 @@ def main():
             for r in csv.DictReader(fh, delimiter="\t"):
                 pas[r["sample"]] = r
     genes = genes_detected(a.gene_counts, a.gene_min_reads)
+    regions = read_distribution(a.rseqc_dir)
+    bias = qualimap_bias(a.qualimap_dir)
+    region_cols = ("pct_CDS", "pct_5UTR", "pct_3UTR", "pct_intron", "pct_intergenic")
 
     rows = []
     for p in sorted(a.qc_json):
@@ -116,9 +161,16 @@ def main():
             "read_end_reads": q["read_end_reads"],
             "reads_in_pas": pr.get("reads_in_pas_filtered", "NA"),
             "pas_detected": pr.get("pas_detected", "NA"),
+        }
+        # RSeQC / Qualimap columns appear only when those steps ran (not with --skip_rna_qc)
+        if regions:
+            row.update({c: regions.get(s, {}).get(c, "NA") for c in region_cols})
+        if bias:
+            row["five_to_three_prime_bias"] = bias.get(s, "NA")
+        row.update({
             "qc_pass": "true" if not notes else "false",
             "qc_notes": "; ".join(notes),
-        }
+        })
         rows.append(row)
 
     with open(a.out, "w", newline="") as fh:

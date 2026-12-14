@@ -11,6 +11,8 @@ process MULTIQC {
     path ch_multiqc_custom_config
     path ch_fastqc_multiqc
     path ch_sortbam_stats_multiqc
+    path ch_rseqc_multiqc
+    path ch_qualimap_multiqc
     path ch_featurecounts_gene_multiqc
     path ch_featurecounts_transcript_multiqc
     path software_versions_yaml

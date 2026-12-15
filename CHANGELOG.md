@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Resumed runs (Flow retries) re-ran Bambu and all contract steps: the FASTA is now indexed once per FASTA instead of once per sample, and Bambu, PAS clustering and the QC summary get their files sorted by name instead of in task completion order. Bambu count columns are now in sample-name order.
+- Resumed runs (Flow retries) re-ran Bambu and all contract steps: Flow clones the pipeline afresh for every execution and Nextflow hashes the `bin/` scripts a task calls by path and modification time. Processes that call `bin/` scripts now use `cache 'deep'`. Also: the FASTA is indexed once per FASTA instead of once per sample, and Bambu, PAS clustering and the QC summary get their files sorted by name (Bambu count columns are now in sample-name order).
 - MultiQC failed the run (ZeroDivisionError in its qualimap module) when a sample had no coverage on Qualimap's top transcripts; such samples' Qualimap results are left out of the MultiQC report (they stay in `qc_summary.tsv` and `qc/qualimap`).
 
 ## [3.1.0] - 2023-03-10

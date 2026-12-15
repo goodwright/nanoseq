@@ -94,13 +94,20 @@ alignments. Example: 1 of 9.3 M alignments in one ENCODE kidney sample.
 
 ## Resuming (Flow retry)
 
-A resumed run (`-resume`, a Flow retry) reuses every task whose inputs are
-unchanged. Up to and including commit 99828c5 it did not quite: the FASTA was
-indexed once per sample, and Bambu, PAS clustering and the QC summary took
-their files in task completion order, so each resume re-ran Bambu and every
-contract step (hours on large runs) though only alignment was reused. The FASTA
-is now indexed once and those inputs are sorted by file name. The first resume
-of a run made on older code still re-runs those steps once.
+A resumed run (`-resume`, a Flow retry) should reuse every task whose inputs
+are unchanged. Up to and including commit 99828c5 a Flow retry re-ran Bambu,
+strand QC, PAS clustering, the QC summary and everything downstream (hours on
+large runs); only alignment, samtools, FastQC/NanoPlot and Qualimap were reused.
+Cause: Flow launches each execution from a fresh clone of the pipeline, and
+Nextflow adds the `bin/` scripts a task calls to its hash by path and
+modification time. The processes that call `bin/` scripts now use
+`cache 'deep'` (content hashing, `conf/modules.config`), so a retry re-runs
+them only if their script or inputs really changed; the price is reading their
+inputs once per resume. Tested on nemo with the nf-core test set: resuming from
+a fresh copy of the code reuses 104 of 106 tasks (63 before; MultiQC and the
+version summary always re-run). The FASTA is also indexed once per FASTA, not
+per sample, and collected inputs are sorted by name. The first retry of a run
+made on older code still re-runs those steps once.
 
 ## Known limits
 

@@ -372,7 +372,9 @@ workflow NANOSEQ{
             /*
              * MODULE: Quantification and novel isoform detection with bambu
              */
-            BAMBU ( ch_sample_annotation, ch_sortbam.collect{ it [1] } )
+            // BAMs in name order: collect() follows task completion order, and a different order is a
+            // different task hash, so a resumed run would otherwise re-run Bambu (hours on large runs)
+            BAMBU ( ch_sample_annotation, ch_sortbam.map { it[1] }.collect( sort: { a, b -> a.name <=> b.name } ) )
             ch_gene_counts       = BAMBU.out.ch_gene_counts
             ch_bambu_gene_counts = BAMBU.out.ch_gene_counts
             ch_transcript_counts = BAMBU.out.ch_transcript_counts

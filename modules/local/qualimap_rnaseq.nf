@@ -29,6 +29,7 @@ process QUALIMAP_RNASEQ {
     mkdir -p tmp
     export _JAVA_OPTIONS=-Djava.io.tmpdir=./tmp
 
+    set +e
     qualimap \\
         --java-mem-size=$memory \\
         rnaseq \\
@@ -36,7 +37,17 @@ process QUALIMAP_RNASEQ {
         -bam $bam \\
         -gtf $gtf \\
         -p $strand \\
-        -outdir ${meta.id}
+        -outdir ${meta.id} > qualimap.log 2>&1
+    status=\$?
+    set -e
+    cat qualimap.log
+    if [ \$status -ne 0 ]; then
+        # Qualimap 2.3's SAM library rejects a CIGAR with two insertions and no M/N between them
+        # (valid SAM; minimap2 writes them now and then). Exit 3: CONTRACT_OUTPUTS then drops those
+        # alignments and runs Qualimap again on that sample (QUALIMAP_FILTERED).
+        if grep -q "No M or N operator between pair of I operators" qualimap.log; then exit 3; fi
+        exit \$status
+    fi
     cp ${meta.id}/rnaseq_qc_results.txt ${meta.id}.qualimap_rnaseq.txt
 
     cat <<-END_VERSIONS > versions.yml

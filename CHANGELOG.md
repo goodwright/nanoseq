@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - RSeQC `read_distribution` and Qualimap `rnaseq` on genome alignments (cDNA and direct RNA) in the contract outputs; `qc_summary.tsv` gains `pct_CDS`, `pct_5UTR`, `pct_3UTR`, `pct_intron`, `pct_intergenic` and `five_to_three_prime_bias`, and both reports go to MultiQC. New `--skip_rna_qc`.
+- `qualimap_dropped_alignments` in `qc_summary.tsv`: when Qualimap 2.3 stops on a CIGAR it cannot read (two insertions with no M/N between them), that sample's alignments of this kind are dropped from a copy of its BAM and Qualimap runs again, instead of the whole run failing.
+
+### Fixed
+
+- Resumed runs (Flow retries) re-ran Bambu and all contract steps: the FASTA is now indexed once per FASTA instead of once per sample, and Bambu, PAS clustering and the QC summary get their files sorted by name instead of in task completion order. Bambu count columns are now in sample-name order.
+- MultiQC failed the run (ZeroDivisionError in its qualimap module) when a sample had no coverage on Qualimap's top transcripts; such samples' Qualimap results are left out of the MultiQC report (they stay in `qc_summary.tsv` and `qc/qualimap`).
 
 ## [3.1.0] - 2023-03-10
 

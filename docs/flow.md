@@ -82,8 +82,25 @@ be compared (turn off with `--skip_rna_qc`):
 
 They are reported, not used for `qc_pass`. The existing `pct_*_bases`
 columns stay: they are shares of aligned bases from `ONT_STRAND_QC`.
-These steps were added after the first production runs and are new tasks
-only, so a resumed (`-resume` / Flow retry) run reuses every earlier task.
+
+`qualimap_dropped_alignments` counts alignments left out of a sample's
+Qualimap run. Qualimap 2.3 cannot read a CIGAR with two insertions and no
+M/N between them (valid SAM; minimap2 writes one now and then). When Qualimap
+stops on one, that task is ignored (exit 3), `SAMTOOLS_DROP_DOUBLE_INSERTIONS`
+writes a copy of that sample's BAM without such alignments, and Qualimap runs
+again on it (`QUALIMAP_FILTERED`, same process name, so outputs publish and
+register as usual). The pipeline's own BAMs are unchanged; RSeQC uses all
+alignments. Example: 1 of 9.3 M alignments in one ENCODE kidney sample.
+
+## Resuming (Flow retry)
+
+A resumed run (`-resume`, a Flow retry) reuses every task whose inputs are
+unchanged. Up to and including commit 99828c5 it did not quite: the FASTA was
+indexed once per sample, and Bambu, PAS clustering and the QC summary took
+their files in task completion order, so each resume re-ran Bambu and every
+contract step (hours on large runs) though only alignment was reused. The FASTA
+is now indexed once and those inputs are sorted by file name. The first resume
+of a run made on older code still re-runs those steps once.
 
 ## Known limits
 

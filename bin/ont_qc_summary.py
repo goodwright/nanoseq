@@ -72,6 +72,20 @@ def qualimap_bias(folder):
     return out
 
 
+def qualimap_dropped(folder):
+    """Alignments left out of a sample's Qualimap run (CIGARs Qualimap 2.3 cannot read): sample -> count."""
+    out = {}
+    if not folder or not os.path.isdir(folder):
+        return out
+    for f in os.listdir(folder):
+        if f.endswith(".qualimap_dropped.txt"):
+            for line in open(os.path.join(folder, f)):
+                p = line.rstrip("\n").split("\t")
+                if len(p) >= 2 and p[1].isdigit():
+                    out[p[0]] = int(p[1])
+    return out
+
+
 def genes_detected(path, min_reads):
     if not path or not os.path.exists(path):
         return {}
@@ -103,6 +117,7 @@ def main():
     genes = genes_detected(a.gene_counts, a.gene_min_reads)
     regions = read_distribution(a.rseqc_dir)
     bias = qualimap_bias(a.qualimap_dir)
+    dropped = qualimap_dropped(a.qualimap_dir)
     region_cols = ("pct_CDS", "pct_5UTR", "pct_3UTR", "pct_intron", "pct_intergenic")
 
     rows = []
@@ -167,6 +182,8 @@ def main():
             row.update({c: regions.get(s, {}).get(c, "NA") for c in region_cols})
         if bias:
             row["five_to_three_prime_bias"] = bias.get(s, "NA")
+            # alignments left out of Qualimap only (bias); 0 for almost every sample
+            row["qualimap_dropped_alignments"] = dropped.get(s, 0)
         row.update({
             "qc_pass": "true" if not notes else "false",
             "qc_notes": "; ".join(notes),

@@ -11,6 +11,7 @@ include { ONT_QC_SUMMARY                                        } from '../../mo
 include { GTF2BED as GTF2BED_RNA_QC                             } from '../../modules/local/gtf2bed'
 include { RSEQC_READDISTRIBUTION                                } from '../../modules/local/rseqc_readdistribution'
 include { QUALIMAP_RNASEQ                                       } from '../../modules/local/qualimap_rnaseq'
+include { QUALIMAP_FILTERED                                     } from './qualimap_filtered'
 
 workflow CONTRACT_OUTPUTS {
     take:
@@ -21,6 +22,8 @@ workflow CONTRACT_OUTPUTS {
 
     main:
     ch_versions = Channel.empty()
+    // collect() follows task completion order; sort by file name so a resumed run sees the same inputs
+    def by_name = { a, b -> a.name <=> b.name }
 
     /*
      * Assign a transcript strand to each read, split BAM by strand, collect 3' ends, QC
@@ -60,7 +63,7 @@ workflow CONTRACT_OUTPUTS {
      * polyA site clusters across all samples of this run
      */
     ONT_PAS_CLUSTER (
-        ONT_STRAND_QC.out.read_ends.map { it[1] }.collect(),
+        ONT_STRAND_QC.out.read_ends.map { it[1] }.collect( sort: by_name ),
         ch_fasta_fai,
         ch_gtf
     )
@@ -69,7 +72,7 @@ workflow CONTRACT_OUTPUTS {
     /*
      * Read distribution over CDS / UTRs / introns (RSeQC) and 5'-3' coverage bias (Qualimap),
      * as nf-core/rnaseq computes them for short reads. Added after the first production runs:
-     * these steps are new tasks only, so a resumed run reuses every earlier task.
+     * a resumed run reuses every earlier task.
      */
     ch_read_distribution = Channel.empty()
     ch_qualimap_txt      = Channel.empty()
@@ -82,10 +85,30 @@ workflow CONTRACT_OUTPUTS {
         GTF2BED_RNA_QC ( ch_gtf.map { [ it, 'genome' ] } )
         RSEQC_READDISTRIBUTION ( ch_genome_bams.combine( GTF2BED_RNA_QC.out.gtf_bed.map { it[0] } ) )
         QUALIMAP_RNASEQ ( ch_genome_bams.combine(ch_gtf) )
+        // A sample whose Qualimap stopped on a CIGAR Qualimap cannot read (exit 3, ignored in
+        // conf/modules.config) has no results: drop those alignments and run Qualimap again
+        QUALIMAP_FILTERED (
+            ch_genome_bams
+                .join( QUALIMAP_RNASEQ.out.txt, remainder: true )
+                .filter { it[3] == null }
+                .map { meta, bam, bai, txt -> [ meta, bam, bai ] },
+            ch_gtf
+        )
         ch_read_distribution = RSEQC_READDISTRIBUTION.out.txt.map { it[1] }
-        ch_qualimap_txt      = QUALIMAP_RNASEQ.out.txt.map { it[1] }
+        ch_qualimap_txt      = QUALIMAP_RNASEQ.out.txt.mix( QUALIMAP_FILTERED.out.txt ).map { it[1] }
+            .mix( QUALIMAP_FILTERED.out.dropped.map { it[1] } )
         ch_rseqc_mqc         = ch_read_distribution
-        ch_qualimap_mqc      = QUALIMAP_RNASEQ.out.results.map { it[1] }
+        // MultiQC's qualimap module divides by zero when a sample has no coverage on Qualimap's top
+        // transcripts (very shallow samples) and fails the run: leave those out of the report only
+        ch_qualimap_mqc      = QUALIMAP_RNASEQ.out.results.mix( QUALIMAP_FILTERED.out.results ).map { it[1] }
+            .filter { dir ->
+                def f = dir.resolve('raw_data_qualimapReport/coverage_profile_along_genes_(total).txt')
+                !f.exists() || f.readLines().any { line ->
+                    def v = line.startsWith('#') ? [] : line.tokenize('\t')
+                    v.size() > 1 && v[1].isNumber() && v[1].toDouble() > 0
+                }
+            }
+        ch_versions = ch_versions.mix(QUALIMAP_FILTERED.out.versions)
         ch_versions = ch_versions.mix(RSEQC_READDISTRIBUTION.out.versions.first())
         ch_versions = ch_versions.mix(QUALIMAP_RNASEQ.out.versions.first())
     }
@@ -94,11 +117,11 @@ workflow CONTRACT_OUTPUTS {
      * One QC table with qc_pass for all samples
      */
     ONT_QC_SUMMARY (
-        ONT_STRAND_QC.out.qc_json.map { it[1] }.collect(),
+        ONT_STRAND_QC.out.qc_json.map { it[1] }.collect( sort: by_name ),
         ONT_PAS_CLUSTER.out.summary,
         ch_gene_counts.ifEmpty( file("$projectDir/assets/NO_FILE2") ),
-        ch_read_distribution.collect().ifEmpty([]),
-        ch_qualimap_txt.collect().ifEmpty([])
+        ch_read_distribution.collect( sort: by_name ).ifEmpty([]),
+        ch_qualimap_txt.collect( sort: by_name ).ifEmpty([])
     )
     ch_versions = ch_versions.mix(ONT_QC_SUMMARY.out.versions)
 

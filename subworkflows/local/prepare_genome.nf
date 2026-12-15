@@ -58,8 +58,16 @@ workflow PREPARE_GENOME {
         .unique()
         .set { ch_fasta }
 
-    SAMTOOLS_FAIDX ( ch_fasta )
-    ch_fai = SAMTOOLS_FAIDX.out.fai
+    /*
+     * Index each FASTA once, not once per sample. Per-sample index tasks gave every run a different
+     * set of task hashes and handed a different .fai path downstream, so a resumed run (a Flow retry)
+     * re-ran Bambu and every step that takes the index. ch_fai keeps one [ meta, fai ] per sample.
+     */
+    SAMTOOLS_FAIDX ( ch_fasta.map { meta, fasta -> [ [ id: fasta.name ], fasta ] }.unique() )
+    ch_fai = ch_fasta
+        .combine( SAMTOOLS_FAIDX.out.fai )
+        .filter { meta, fasta, meta_fa, fai -> meta_fa.id == fasta.name }
+        .map { meta, fasta, meta_fa, fai -> [ meta, fai ] }
 
     emit:
     ch_fasta

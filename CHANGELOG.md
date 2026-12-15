@@ -3,6 +3,19 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - flow-contract
+
+### Added
+
+- RSeQC `read_distribution` and Qualimap `rnaseq` on genome alignments (cDNA and direct RNA) in the contract outputs; `qc_summary.tsv` gains `pct_CDS`, `pct_5UTR`, `pct_3UTR`, `pct_intron`, `pct_intergenic` and `five_to_three_prime_bias`, and both reports go to MultiQC. New `--skip_rna_qc`.
+- `qualimap_dropped_alignments` in `qc_summary.tsv`: when Qualimap 2.3 stops on a CIGAR it cannot read (two insertions with no M/N between them), that sample's alignments of this kind are dropped from a copy of its BAM and Qualimap runs again, instead of the whole run failing.
+
+### Fixed
+
+- Resumed runs (Flow retries) re-ran Bambu and all contract steps: Flow clones the pipeline afresh for every execution and Nextflow hashes the `bin/` scripts a task calls by path and modification time. Processes that call `bin/` scripts now use `cache 'deep'`. Also: the FASTA is indexed once per FASTA instead of once per sample, and Bambu, PAS clustering and the QC summary get their files sorted by name (Bambu count columns are now in sample-name order).
+- MultiQC failed the run (ZeroDivisionError in its qualimap module) when a sample had no coverage on Qualimap's top transcripts; such samples' Qualimap results are left out of the MultiQC report (they stay in `qc_summary.tsv` and `qc/qualimap`).
+- Bambu outputs were lost on Flow when Bambu ran out of memory and Nextflow retried it (Flow does not register the outputs of a retried task). Bambu now gets 12 CPUs / 96 GB from the first attempt when its input BAMs total more than 300 GB (otherwise 6 CPUs / 42 GB as before).
+
 ## [3.1.0] - 2023-03-10
 
 ### Major enhancements

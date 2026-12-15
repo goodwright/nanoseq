@@ -29,7 +29,7 @@ workflow ALIGN_MINIMAP2 {
      * Map reads with MINIMAP2
      */
     MINIMAP2_ALIGN ( ch_index )
-    ch_align_sam = MINIMAP2_ALIGN.out.align_sam
+    ch_align_sam = MINIMAP2_ALIGN.out.align_bam   // already coordinate-sorted BAM (see the module)
 
     emit:
     ch_index
